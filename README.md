@@ -1,0 +1,61 @@
+# Polo Art — Madhubani & Mithila art store
+
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL (Drizzle ORM) · GSAP + ScrollTrigger · Motion for React · Zod.
+The brand is a text-only wordmark ("Polo Art") — there is no logo or icon anywhere.
+
+## Quick start
+
+```bash
+cp .env.example .env          # set DATABASE_URL at minimum
+npm install
+npx drizzle-kit push          # creates all tables (src/db/schema.ts)
+npm run build && npm start    # first start seeds the owner account + demonstration catalogue
+```
+
+* **Admin sign-in:** `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` (defaults `admin@poloart.local` / `PoloArt@2026` — change before going live). The owner account is created once, when no owner exists. Admin lives at `/admin` (server-side role checks, `noindex`).
+* **Manual seed:** `npx tsx src/db/seed.ts` (idempotent). 
+* **Demonstration content:** 27 sample artworks, 6 placeholder "Demo Studio" artist profiles, 19 collections, 5 journal articles and a `WELCOME10` coupon are inserted on first start. Artworks are *procedurally drawn SVG illustrations* (not photographs, not genuine handmade originals) and are labelled "Demo". Remove them in **Admin → Site content → Remove demonstration content**.
+
+## What is implemented
+
+| Area | Status |
+| --- | --- |
+| Storefront | Cinematic multi-slide hero (editable), story/stats (live data, never fabricated), collection showcase, heritage, featured + interior campaign, 6 draggable product rails, recently viewed, shop-by discovery + consent-based recommender, shoppable social gallery, reviews, newsletter, footer |
+| Navigation | Transparent→ivory sticky header that hides on scroll-down, mega menu, predictive/typo-tolerant search with recent + real trending searches and keyboard navigation, animated counters, mobile drawer |
+| Catalogue | `/shop` with URL-synced multi-select filters, chips, sorting, grid/editorial toggle, pagination; collections (styles + themes); artists; artwork detail with zoom/fullscreen, texture/framed/room views, PIN delivery estimate, JSON-LD (Product/Offer/Breadcrumb/Person/Article/FAQ/Organization) |
+| Commerce | Persistent guest cart (localStorage) synced to account, coupons, gift cards, gift wrap, GST-inclusive pricing, PIN-zone shipping, COD, Razorpay, order tracking, invoices/packing slips (print → PDF), certificates with public verification URL |
+| Inventory safety | `UPDATE … WHERE stock >= qty` inside a transaction + `CHECK (stock >= 0)`. Originals have max 1 unit. Online-payment orders reserve stock for 20 min; expired reservations are released by a background job; late payments re-reserve or are flagged `needs_refund`. Verified with 6 concurrent buyers → exactly one succeeds |
+| Payments | Server-side Razorpay order creation, HMAC signature verification (`/api/payments/verify`), verified webhooks with event-id idempotency (`/api/webhooks/razorpay`), reconciliation, retry, refunds. A client callback alone never marks an order paid |
+| Accounts | Email/password (scrypt), sessions (hashed tokens, httpOnly cookies), email verification, forgot/reset, saved addresses, order history, return/cancel requests, notifications, preferences, account deletion, support history, rate limiting |
+| Commissions | 6-step brief, reference uploads, admin quotation, customer approve/revise/decline, progress updates with photos |
+| Admin | Dashboard (real revenue/orders/AOV/inventory/best sellers/alerts), products (create/edit/duplicate/archive/delete/CSV import+export/drag-order images/scheduled publishing/SEO), orders (status, shipment/AWB, refunds, cancellation approval, bulk update), reviews moderation + replies, messages, commissions, customers & roles (owner-only), coupons, gift cards, newsletter broadcast + export, collections/artists/journal CRUD, hero/sections/contact/commerce settings, social gallery, audit log |
+| Artist portal | Optional (toggle in settings). Approved artists submit works as drafts, see sales |
+| Room preview | Browser-only photo upload, true-scale sizing from entered wall width, perspective, frame colour, download/save |
+
+## Integrations & environment
+
+| Variable | Purpose |
+| --- | --- |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Enable online payments. Without them the option is shown as disabled and COD remains |
+| `RAZORPAY_WEBHOOK_SECRET` | Verify webhooks. Point Razorpay to `https://YOUR_DOMAIN/api/webhooks/razorpay`, events `payment.captured`, `order.paid`, `payment.failed` |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Send branded emails. Without a key emails are stored in `email_log` (visible in Admin → Site content) |
+| `CRON_SECRET` | Lets an external scheduler call `GET /api/cron/maintenance` (reservation expiry + payment reconciliation). A 60-second in-process job also runs on long-lived Node servers |
+| `UPLOAD_DIR` | Where uploaded images are stored (must be persistent storage) |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URLs, sitemap, emails |
+| `COOKIE_SECURE=true` | Set when serving over HTTPS |
+| `COMPANY_GSTIN` | Printed on invoices |
+
+## Deployment
+
+Any Node host with PostgreSQL works (Railway, Render, Fly.io, a VPS). Run `npx drizzle-kit push` (or generate SQL migrations with `drizzle-kit generate`) against the production database, set the env vars above, `npm run build && npm start`. On serverless hosts, schedule `/api/cron/maintenance` every minute and mount persistent storage (or replace `/api/upload` with S3/Supabase Storage). Back up PostgreSQL daily (`pg_dump`) and the upload directory.
+
+## Honest limitations (not implemented — shown disabled or documented, never faked)
+
+* **Backend choice:** this build uses PostgreSQL + Drizzle with first-party auth instead of Supabase (Auth/Storage/RLS). Authorization is enforced in server code.
+* **Google sign-in, phone OTP, WhatsApp Business, Shiprocket/aggregator APIs, Instagram API sync, international payments:** not integrated. Shipping uses a complete manual AWB workflow; the social gallery is admin-managed.
+* **PDF files:** invoices, packing slips and certificates are print-optimised pages (Print → Save as PDF), not server-generated PDFs.
+* **Commission advance/balance payments** are collected per the quotation instructions and recorded by admin; they do not go through Razorpay.
+* **Abandoned-cart emails, CMS drafts/preview, inventory-movement ledger, Row-Level Security, automated end-to-end test suite** are not included. Manual smoke tests performed: all routes, admin permissions, guest checkout, coupon, idempotent replay, 6-way concurrent purchase of a unique original, reservation expiry, late-payment re-reservation.
+* **Rate limiting** is in-memory per instance — use Redis/Upstash behind multiple instances.
+* **Legal pages** (privacy, terms, returns) are templates; have them reviewed. GST % is configurable — confirm the right rate for your products.
+* Room/placeholder imagery (silk, pigments, paper, interior) is AI-generated stock for preview; replace with licensed photography and real artist portraits.
