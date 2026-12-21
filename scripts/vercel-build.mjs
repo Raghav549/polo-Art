@@ -18,6 +18,17 @@
  */
 import { spawnSync } from "node:child_process";
 
+// Locally `.env` supplies the values; on Vercel they come from the project's
+// environment variables and no .env file exists.
+if (!process.env.VERCEL) {
+  try {
+    const { config } = await import("dotenv");
+    config({ quiet: true });
+  } catch {
+    /* dotenv is optional for this script */
+  }
+}
+
 const URL_KEYS = [
   "DATABASE_URL",
   "POSTGRES_URL",
@@ -34,8 +45,9 @@ const banner = (line) => {
   console.log(`\n${rule}\n  ${line}\n${rule}\n`);
 };
 
-const run = (command, args) => {
-  const result = spawnSync(command, args, { stdio: "inherit", env: process.env });
+const run = (command, args, timeout) => {
+  const result = spawnSync(command, args, { stdio: "inherit", env: process.env, timeout });
+  if (result.error && result.error.code === "ETIMEDOUT") console.log(`[vercel-build] ${command} timed out after ${Math.round((timeout || 0) / 1000)}s.`);
   return result.status ?? 1;
 };
 
@@ -59,7 +71,8 @@ if (!databaseUrl) {
   const pushArgs = ["--no-install", "drizzle-kit", "push"];
   if (process.env.DRIZZLE_PUSH_FORCE === "1") pushArgs.push("--force");
   console.log("[vercel-build] syncing the Drizzle schema…");
-  const pushStatus = run(npx, pushArgs);
+  // Bounded: a hung database must not consume the whole build budget.
+  const pushStatus = run(npx, pushArgs, 120_000);
   if (pushStatus !== 0) {
     banner("Schema sync failed — continuing with the build.");
     console.log(
