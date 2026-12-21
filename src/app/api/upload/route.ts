@@ -22,6 +22,6 @@ export async function POST(req: Request) {
   if (!t.magic.every((b, i) => buf[i] === b)) return NextResponse.json({ error: "File content does not match its type." }, { status: 415 });
   const name = `${randomBytes(12).toString("hex")}.${t.ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(path.join(UPLOAD_DIR, name), buf);
+  await writeFile(path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, name), buf);
   return NextResponse.json({ url: `/api/files/${name}` });
 }

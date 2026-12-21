@@ -49,7 +49,7 @@ export function RoomPreview({ items }: { items: ProductLite[] }) {
     <div className="grid gap-8 lg:grid-cols-12">
       <div className="lg:col-span-8">
         <div ref={box} className="relative w-full touch-none select-none overflow-hidden bg-cream" onPointerMove={move} onPointerUp={() => (drag.current = false)} onPointerLeave={() => (drag.current = false)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img src={bg} alt="Your room" className="bgimg block h-auto w-full" crossOrigin="anonymous" />
           <div ref={art} onPointerDown={(e) => { drag.current = true; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }} className="absolute cursor-move" style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${widthPct}%`, transform: `translate(-50%,-50%) perspective(900px) rotateY(${rotY}deg) rotateX(${rotX}deg)`, filter: "drop-shadow(0 12px 14px rgba(30,15,5,.4))" }} role="img" aria-label={`${p.title} placed on your wall. Drag to move.`}>
             <div style={{ background: FRAMES[frame].color || "transparent", padding: FRAMES[frame].color ? "4%" : 0 }}><ArtImage p={p} /></div>

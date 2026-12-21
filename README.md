@@ -36,6 +36,7 @@ npm run build && npm start    # first start seeds the owner account + demonstrat
 
 | Variable | Purpose |
 | --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. Also accepts Vercel's `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, and `POSTGRES_URL_NON_POOLING` names. |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Enable online payments. Without them the option is shown as disabled and COD remains |
 | `RAZORPAY_WEBHOOK_SECRET` | Verify webhooks. Point Razorpay to `https://YOUR_DOMAIN/api/webhooks/razorpay`, events `payment.captured`, `order.paid`, `payment.failed` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Send branded emails. Without a key emails are stored in `email_log` (visible in Admin → Site content) |
@@ -47,7 +48,7 @@ npm run build && npm start    # first start seeds the owner account + demonstrat
 
 ## Deployment
 
-Any Node host with PostgreSQL works (Railway, Render, Fly.io, a VPS). Run `npx drizzle-kit push` (or generate SQL migrations with `drizzle-kit generate`) against the production database, set the env vars above, `npm run build && npm start`. On serverless hosts, schedule `/api/cron/maintenance` every minute and mount persistent storage (or replace `/api/upload` with S3/Supabase Storage). Back up PostgreSQL daily (`pg_dump`) and the upload directory.
+Any Node host with PostgreSQL works (Railway, Render, Fly.io, a VPS). For Vercel, add the PostgreSQL URL as `DATABASE_URL` (or one of the supported `POSTGRES_*` aliases) to every deployment environment you use, and set a strong `ADMIN_PASSWORD` before the first production start. The `vercel-build` script syncs the Drizzle schema with `drizzle-kit push` before building; it deliberately does not use `--force`, so potentially destructive schema changes stop for review instead of silently removing data. Check `/api/health` after deployment: it reports whether the database connection is configured and reachable without exposing credentials. For other hosts, run `npm run db:push`, then `npm run build && npm start`. On serverless hosts, schedule `/api/cron/maintenance` every minute and mount persistent storage (or replace `/api/upload` with S3/Supabase Storage). Back up PostgreSQL daily (`pg_dump`) and the upload directory.
 
 ## Honest limitations (not implemented — shown disabled or documented, never faked)
 

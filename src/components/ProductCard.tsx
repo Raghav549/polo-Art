@@ -8,7 +8,6 @@ import { useShop } from "./Providers";
 
 type ArtLike = { motif: string; palette: string; seed: number; orientation: string; imageUrl: string | null; title: string };
 export function ArtImage({ p, className = "" }: { p: ArtLike; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
   if (p.imageUrl) return <img src={p.imageUrl} alt={p.title} loading="lazy" className={`block h-auto w-full ${className}`} />;
   return <Artwork motif={p.motif} palette={p.palette} seed={p.seed} orientation={p.orientation} title={`${p.title} — Madhubani-style artwork`} className={className} />;
 }

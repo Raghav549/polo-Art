@@ -105,7 +105,7 @@ export default async function ArtworkPage({ params, searchParams }: Params & { s
                 <p className="mt-5 text-[12px]">Sort: {[["recent", "Newest"], ["helpful", "Most helpful"], ["high", "Highest"], ["low", "Lowest"]].map(([v, l]) => <Link key={v} className={`link-u mr-3 ${rsort === v ? "on" : ""}`} href={`?rsort=${v}#reviews`}>{l}</Link>)}</p></div>
               <ul className="space-y-8 lg:col-span-8">{revs.map(({ r, name }) => (
                 <li key={r.id} className="border-b border-ink/10 pb-6"><p className="text-gold">{"★".repeat(r.rating)}<span className="text-ink/20">{"★".repeat(5 - r.rating)}</span> <span className="ml-2 text-ink">{r.title}</span></p><p className="mt-2 text-[14px]">{r.body}</p>
-                  {r.photoUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={r.photoUrl} alt="Customer photo" className="mt-3 h-28 w-28 object-cover" loading="lazy" />}
+                  {r.photoUrl &&  <img src={r.photoUrl} alt="Customer photo" className="mt-3 h-28 w-28 object-cover" loading="lazy" />}
                   <p className="mt-2 text-[12px] text-muted">{name.split(" ")[0]} · <span className="text-forest">Verified purchase</span> · {dateLabel(r.createdAt)} · <HelpfulButton id={r.id} n={r.helpful} /></p>
                   {r.adminReply && <p className="mt-3 border-l-2 border-gold bg-cream/60 p-3 text-[13px]"><b>Polo Art:</b> {r.adminReply}</p>}</li>
               ))}</ul>

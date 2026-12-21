@@ -186,7 +186,7 @@ export function Reviews({ reviews }: { reviews: ReviewItem[] }) {
             <figure key={r.key} className="w-[82vw] shrink-0 snap-start px-6 pb-4 pt-10 sm:w-[46vw] lg:w-[33.333%] lg:px-10">
               <span className="font-serif text-6xl leading-none text-forest" aria-hidden="true">“</span>
               <blockquote className="mt-1 min-h-28 font-serif text-[1.45rem] leading-snug">{r.text}</blockquote>
-              {r.photo && /* eslint-disable-next-line @next/next/no-img-element */ <img src={r.photo} alt="Customer photo" className="mt-4 h-24 w-24 object-cover" loading="lazy" />}
+              {r.photo &&  <img src={r.photo} alt="Customer photo" className="mt-4 h-24 w-24 object-cover" loading="lazy" />}
               <figcaption className="mt-5 text-[13px]"><span className="font-medium">{r.name}</span>{real && <span className="badge ml-2 !text-forest">Verified purchase</span>}<br /><Link className="text-muted underline" href={r.href}>{r.sub}</Link>{r.rating > 0 && <> · <Stars n={r.rating} /></>}</figcaption>
             </figure>
           ))}
