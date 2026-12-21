@@ -45,10 +45,40 @@ npm run build && npm start    # first start seeds the owner account + demonstrat
 | `NEXT_PUBLIC_SITE_URL` | Canonical URLs, sitemap, emails |
 | `COOKIE_SECURE=true` | Set when serving over HTTPS |
 | `COMPANY_GSTIN` | Printed on invoices |
+| `DATABASE_SSL` | `require` forces TLS when the URL has no `?sslmode=` parameter. TLS is enabled automatically for non-local hosts |
+| `PGSSL_STRICT` | `true` verifies the database certificate against the system CA bundle |
+| `PG_CONNECT_TIMEOUT_MS`, `PG_STATEMENT_TIMEOUT_MS`, `PG_POOL_MAX` | Bounds so an unreachable database fails in seconds instead of hanging a request |
 
-## Deployment
+## Deployment and verification
 
-Any Node host with PostgreSQL works (Railway, Render, Fly.io, a VPS). For Vercel, add the PostgreSQL URL as `DATABASE_URL` (or one of the supported `POSTGRES_*` aliases) to every deployment environment you use, and set a strong `ADMIN_PASSWORD` before the first production start. The `vercel-build` script syncs the Drizzle schema with `drizzle-kit push` before building; it deliberately does not use `--force`, so potentially destructive schema changes stop for review instead of silently removing data. Check `/api/health` after deployment: it reports whether the database connection is configured and reachable without exposing credentials. For other hosts, run `npm run db:push`, then `npm run build && npm start`. On serverless hosts, schedule `/api/cron/maintenance` every minute and mount persistent storage (or replace `/api/upload` with S3/Supabase Storage). Back up PostgreSQL daily (`pg_dump`) and the upload directory.
+**First: open `/status`.** It is a live, credential-free self-check of the running deployment — database
+reachability, schema completeness, row counts, which environment variables are present, and the exact next
+step for anything that is missing. `/api/health` is the machine-readable equivalent (JSON, non-2xx when
+unhealthy); it also renders as a readable page in a browser.
+
+The storefront never shows a hosting platform's error page. If the database is unset, unreachable or not yet
+migrated, the site renders a branded "reconnecting" screen (and `/status` still works, because that is exactly
+when you need it). An unexpected exception is caught by `app/global-error.tsx`. Reads are fail-soft: a page
+loses its data, not its response.
+
+### Vercel checklist
+
+1. **Project → Settings → Environment Variables**: add `DATABASE_URL` (the full `postgresql://…` string from
+   Neon/Supabase/Vercel Postgres). Tick **Production** *and* **Preview** — they are separate scopes.
+2. Add `ADMIN_PASSWORD` (and `ADMIN_EMAIL`), `NEXT_PUBLIC_SITE_URL` and `COOKIE_SECURE=true`.
+3. **Redeploy.** Changing an environment variable does not rebuild an existing deployment; the old deployment
+   keeps running with the old (missing) values.
+4. Open `https://<your-domain>/status` and confirm every line is green. If the schema is missing, run
+   `DATABASE_URL='postgresql://…' npm run db:push` locally against the production database, or redeploy with
+   the variable present so `vercel-build` can push it.
+5. Uploads need persistent storage: `/api/upload` returns a clear 503 on a serverless filesystem. Point
+   `UPLOAD_DIR` at a mounted volume or replace the route with object storage.
+
+`vercel-build` syncs the Drizzle schema when a database URL is visible to the build and then always runs
+`next build`; a schema-sync failure is reported loudly instead of cancelling the deployment, so a
+configuration mistake can no longer leave a project with no deployable build.
+
+Any Node host with PostgreSQL works (Railway, Render, Fly.io, a VPS). For Vercel, add the PostgreSQL URL as `DATABASE_URL` (or one of the supported `POSTGRES_*` aliases) to every deployment environment you use, and set a strong `ADMIN_PASSWORD` before the first production start. The `vercel-build` script syncs the Drizzle schema with `drizzle-kit push` before building; it deliberately does not use `--force`, so potentially destructive schema changes stop for review instead of silently removing data. Check `/status` (or `/api/health`) after deployment: both report whether the database is configured, reachable and migrated without exposing credentials. For other hosts, run `npm run db:push`, then `npm run build && npm start`. On serverless hosts, schedule `/api/cron/maintenance` every minute and mount persistent storage (or replace `/api/upload` with S3/Supabase Storage). Back up PostgreSQL daily (`pg_dump`) and the upload directory.
 
 ## Honest limitations (not implemented — shown disabled or documented, never faked)
 

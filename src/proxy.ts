@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PRIVATE = ["/admin", "/account", "/checkout", "/cart", "/order", "/wishlist", "/api"];
+const PRIVATE = ["/admin", "/account", "/checkout", "/cart", "/order", "/wishlist", "/api", "/status"];
 
 export function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);

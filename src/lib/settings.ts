@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { databaseRecentlyUnavailable, db } from "@/db";
 import { settings } from "@/db/schema";
 
 export type HeroSlide = {
@@ -64,6 +64,7 @@ export const DEFAULTS: SiteSettings = {
 };
 
 export async function getSettings(): Promise<SiteSettings> {
+  if (databaseRecentlyUnavailable()) return DEFAULTS;
   try {
     const rows = await db.select().from(settings).where(eq(settings.key, "site")).limit(1);
     const v = (rows[0]?.value || {}) as Partial<SiteSettings>;

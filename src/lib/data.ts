@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
-import { db } from "@/db";
+import { databaseRecentlyUnavailable, db, noteDatabaseFailure, noteDatabaseSuccess } from "@/db";
 import { artists, collections, orders, productCollections, products, reviews, searches, users, gallery, posts } from "@/db/schema";
 
 export type ProductLite = {
@@ -27,7 +27,7 @@ export type ListOpts = {
   rating?: number; sort?: string; page?: number; pageSize?: number; ids?: number[]; featured?: boolean; collectors?: boolean; limited?: boolean; budgetMax?: number;
 };
 
-export async function listProducts(o: ListOpts = {}): Promise<{ items: ProductLite[]; total: number }> {
+async function listProductsUnsafe(o: ListOpts = {}): Promise<{ items: ProductLite[]; total: number }> {
   const conds: (SQL | undefined)[] = [visible()];
   if (o.ids) conds.push(o.ids.length ? inArray(products.id, o.ids) : sql`false`);
   if (o.q) {
@@ -71,7 +71,7 @@ export async function listProducts(o: ListOpts = {}): Promise<{ items: ProductLi
   return { items, total: n };
 }
 
-export async function getBestsellers(limit = 8): Promise<ProductLite[]> {
+async function getBestsellersUnsafe(limit = 8): Promise<ProductLite[]> {
   const sold = await db.execute<{ product_id: number; n: number }>(sql`select oi.product_id, sum(oi.qty)::int as n from order_items oi join orders o on o.id = oi.order_id where o.status in ('paid','confirmed','processing','shipped','delivered') and oi.product_id is not null group by oi.product_id order by n desc limit ${limit}`);
   const ids = sold.rows.map((r) => r.product_id);
   const real = ids.length ? (await listProducts({ ids, pageSize: limit })).items : [];
@@ -82,12 +82,12 @@ export async function getBestsellers(limit = 8): Promise<ProductLite[]> {
   return [...real, ...fill].slice(0, limit);
 }
 
-export async function getProduct(slug: string) {
+async function getProductUnsafe(slug: string) {
   const rows = await db.select({ p: products, artist: artists }).from(products).leftJoin(artists, eq(artists.id, products.artistId)).where(and(eq(products.slug, slug), or(eq(products.status, "published"), eq(products.status, "archived")))).limit(1);
   return rows[0] || null;
 }
 
-export async function getFacets() {
+async function getFacetsUnsafe() {
   const rows = await db.select({
     style: products.style, theme: products.theme, color: products.dominantColor, material: products.material, orientation: products.orientation, kind: products.kind, artist: artists.name, artistSlug: artists.slug,
   }).from(products).leftJoin(artists, eq(artists.id, products.artistId)).where(visible());
@@ -101,23 +101,23 @@ export async function getFacets() {
   return { style: count("style"), theme: count("theme"), color: count("color"), material: count("material"), orientation: count("orientation"), kind: count("kind"), artist: [...am.values()] };
 }
 
-export async function getCollections() {
+async function getCollectionsUnsafe() {
   const cols = await db.select().from(collections).orderBy(asc(collections.sortOrder), asc(collections.name));
   const counts = await db.execute<{ collection_id: number; n: number }>(sql`select pc.collection_id, count(*)::int as n from product_collections pc join products p on p.id = pc.product_id where p.status = 'published' group by pc.collection_id`);
   const m = new Map(counts.rows.map((r) => [r.collection_id, r.n]));
   return cols.map((c) => ({ ...c, count: m.get(c.id) || 0 }));
 }
 
-export async function getCollection(slug: string) {
+async function getCollectionUnsafe(slug: string) {
   const [c] = await db.select().from(collections).where(eq(collections.slug, slug)).limit(1);
   return c || null;
 }
 
-export async function getArtists() {
+async function getArtistsUnsafe() {
   return db.select({ a: artists, count: sql<number>`(select count(*)::int from products p where p.artist_id = ${artists.id} and p.status='published')` }).from(artists).where(eq(artists.active, true)).orderBy(asc(artists.name));
 }
 
-export async function getStats() {
+async function getStatsUnsafe() {
   const [a] = await db.select({ n: sql<number>`count(*)::int` }).from(products).where(and(visible(), sql`${products.stock} > 0`));
   const [ar] = await db.select({ n: sql<number>`count(*)::int` }).from(artists).where(eq(artists.active, true));
   const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(collections);
@@ -127,34 +127,34 @@ export async function getStats() {
   return { artworks: a.n, artists: ar.n, collections: c.n, delivered: o.n, reviews: r.n, avgRating: r.avg, customers: cu.n };
 }
 
-export async function getReviews(productId: number, sort = "recent") {
+async function getReviewsUnsafe(productId: number, sort = "recent") {
   const order = sort === "helpful" ? desc(reviews.helpful) : sort === "high" ? desc(reviews.rating) : sort === "low" ? asc(reviews.rating) : desc(reviews.createdAt);
   return db.select({ r: reviews, name: users.name }).from(reviews).innerJoin(users, eq(users.id, reviews.userId)).where(and(eq(reviews.productId, productId), eq(reviews.status, "approved"))).orderBy(order);
 }
 
-export async function getSiteReviews(limit = 8) {
+async function getSiteReviewsUnsafe(limit = 8) {
   return db.select({ r: reviews, name: users.name, product: products.title, slug: products.slug }).from(reviews).innerJoin(users, eq(users.id, reviews.userId)).innerJoin(products, eq(products.id, reviews.productId)).where(and(eq(reviews.status, "approved"), gte(reviews.rating, 4))).orderBy(desc(reviews.helpful), desc(reviews.createdAt)).limit(limit);
 }
 
-export async function trendingSearches(limit = 6) {
+async function trendingSearchesUnsafe(limit = 6) {
   const rows = await db.execute<{ term: string; n: number }>(sql`select lower(term) as term, count(*)::int as n from searches where created_at > now() - interval '30 days' group by lower(term) order by n desc limit ${limit}`);
   return rows.rows.map((r) => r.term);
 }
 
-export async function logSearch(term: string) {
+async function logSearchUnsafe(term: string) {
   const t = term.trim().toLowerCase().slice(0, 60);
   if (t.length >= 3) await db.insert(searches).values({ term: t });
 }
 
-export async function getGallery() {
+async function getGalleryUnsafe() {
   return db.select({ g: gallery, slug: products.slug, title: products.title, price: products.priceInr }).from(gallery).leftJoin(products, eq(products.id, gallery.productId)).orderBy(asc(gallery.sortOrder));
 }
 
-export async function getPosts(limit = 20) {
+async function getPostsUnsafe(limit = 20) {
   return db.select().from(posts).where(eq(posts.status, "published")).orderBy(desc(posts.publishedAt)).limit(limit);
 }
 
-export async function getCollectionIdsForProduct(productId: number) {
+async function getCollectionIdsForProductUnsafe(productId: number) {
   const rows = await db.select({ c: collections }).from(productCollections).innerJoin(collections, eq(collections.id, productCollections.collectionId)).where(eq(productCollections.productId, productId));
   return rows.map((r) => r.c);
 }
@@ -168,11 +168,97 @@ function lev(a: string, b: string) {
   return d[m][n];
 }
 
-export async function suggestTerm(q: string) {
+async function suggestTermUnsafe(q: string) {
   const words = new Set<string>();
   const rows = await db.select({ t: products.title, s: products.style, th: products.theme, m: products.motif }).from(products).where(visible());
   for (const r of rows) for (const w of `${r.t} ${r.s} ${r.th} ${r.m}`.toLowerCase().split(/[^a-z]+/)) if (w.length > 3) words.add(w);
   let best = "", bd = 3;
   for (const w of words) { const d = lev(q.toLowerCase(), w); if (d < bd) { bd = d; best = w; } }
   return best || null;
+}
+
+
+/* -------------------------------------------------------------------------- */
+/*  Fail-soft read layer                                                      */
+/* -------------------------------------------------------------------------- */
+/*
+ * Public reads must never take a page down. Before this layer existed, a missing
+ * or unreachable database made the root layout throw, and an error inside the
+ * root layout cannot be caught by app/error.tsx — Next.js answered with a bare
+ * `__next_error__` document (the "This page couldn't load" screen on Vercel).
+ * Every read now degrades to an empty result, records the failure, and logs it
+ * at most once a minute per query so serverless logs stay readable.
+ */
+
+const loggedAt = new Map<string, number>();
+
+async function safeRead<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
+  // Known outage: answer immediately instead of queueing another doomed query.
+  if (databaseRecentlyUnavailable()) return fallback;
+  try {
+    const result = await run();
+    noteDatabaseSuccess();
+    return result;
+  } catch (error) {
+    noteDatabaseFailure(error);
+    const now = Date.now();
+    const last = loggedAt.get(label) ?? 0;
+    if (now - last > 60_000) {
+      loggedAt.set(label, now);
+      console.error(`[data] ${label} failed, serving an empty result:`, error instanceof Error ? error.message : error);
+    }
+    return fallback;
+  }
+}
+
+const EMPTY_FACETS = { style: [], theme: [], color: [], material: [], orientation: [], kind: [], artist: [] } as Awaited<ReturnType<typeof getFacetsUnsafe>>;
+const EMPTY_STATS = { artworks: 0, artists: 0, collections: 0, delivered: 0, reviews: 0, avgRating: 0, customers: 0 };
+
+export function listProducts(o: ListOpts = {}): Promise<{ items: ProductLite[]; total: number }> {
+  return safeRead("listProducts", { items: [], total: 0 }, () => listProductsUnsafe(o));
+}
+export function getBestsellers(limit = 8): Promise<ProductLite[]> {
+  return safeRead("getBestsellers", [], () => getBestsellersUnsafe(limit));
+}
+export function getProduct(slug: string): Promise<Awaited<ReturnType<typeof getProductUnsafe>> | null> {
+  return safeRead<Awaited<ReturnType<typeof getProductUnsafe>> | null>("getProduct", null, () => getProductUnsafe(slug));
+}
+export function getFacets(): ReturnType<typeof getFacetsUnsafe> {
+  return safeRead("getFacets", EMPTY_FACETS, () => getFacetsUnsafe());
+}
+export function getCollections(): ReturnType<typeof getCollectionsUnsafe> {
+  return safeRead("getCollections", [], () => getCollectionsUnsafe());
+}
+export function getCollection(slug: string): Promise<Awaited<ReturnType<typeof getCollectionUnsafe>> | null> {
+  return safeRead<Awaited<ReturnType<typeof getCollectionUnsafe>> | null>("getCollection", null, () => getCollectionUnsafe(slug));
+}
+export function getArtists(): ReturnType<typeof getArtistsUnsafe> {
+  return safeRead("getArtists", [], () => getArtistsUnsafe());
+}
+export function getStats(): Promise<typeof EMPTY_STATS> {
+  return safeRead("getStats", EMPTY_STATS, () => getStatsUnsafe());
+}
+export function getReviews(productId: number, sort = "recent"): ReturnType<typeof getReviewsUnsafe> {
+  return safeRead("getReviews", [], () => getReviewsUnsafe(productId, sort));
+}
+export function getSiteReviews(limit = 8): ReturnType<typeof getSiteReviewsUnsafe> {
+  return safeRead("getSiteReviews", [], () => getSiteReviewsUnsafe(limit));
+}
+export function trendingSearches(limit = 6): Promise<string[]> {
+  return safeRead("trendingSearches", [], () => trendingSearchesUnsafe(limit));
+}
+export function logSearch(term: string): Promise<void> {
+  return safeRead<void>("logSearch", undefined, () => logSearchUnsafe(term));
+}
+export function getGallery(): ReturnType<typeof getGalleryUnsafe> {
+  return safeRead("getGallery", [], () => getGalleryUnsafe());
+}
+export function getPosts(limit = 20): ReturnType<typeof getPostsUnsafe> {
+  return safeRead("getPosts", [], () => getPostsUnsafe(limit));
+}
+export function getCollectionIdsForProduct(productId: number): ReturnType<typeof getCollectionIdsForProductUnsafe> {
+  return safeRead("getCollectionIdsForProduct", [], () => getCollectionIdsForProductUnsafe(productId));
+}
+export function suggestTerm(q: string): Promise<string | null> {
+  return safeRead("suggestTerm", null, () => suggestTermUnsafe(q));
 }
