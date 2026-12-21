@@ -42,15 +42,22 @@ export async function getUser(): Promise<SessionUser | null> {
   const jar = await cookies();
   const t = jar.get(COOKIE)?.value;
   if (!t) return null;
-  const rows = await db
-    .select({ id: users.id, email: users.email, name: users.name, role: users.role, emailVerified: users.emailVerified, phone: users.phone, deletedAt: users.deletedAt })
-    .from(sessions)
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, hashToken(t)), gt(sessions.expiresAt, new Date())))
-    .limit(1);
-  const u = rows[0];
-  if (!u || u.deletedAt) return null;
-  return { id: u.id, email: u.email, name: u.name, role: u.role, emailVerified: u.emailVerified, phone: u.phone };
+  try {
+    const rows = await db
+      .select({ id: users.id, email: users.email, name: users.name, role: users.role, emailVerified: users.emailVerified, phone: users.phone, deletedAt: users.deletedAt })
+      .from(sessions)
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(eq(sessions.id, hashToken(t)), gt(sessions.expiresAt, new Date())))
+      .limit(1);
+    const u = rows[0];
+    if (!u || u.deletedAt) return null;
+    return { id: u.id, email: u.email, name: u.name, role: u.role, emailVerified: u.emailVerified, phone: u.phone };
+  } catch (error) {
+    // Session lookup runs in the root layout: a database blip must degrade to
+    // "signed out" instead of taking the whole page down.
+    console.error("[auth] session lookup failed:", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 export async function requireUser() {

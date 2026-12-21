@@ -22,7 +22,29 @@ export const KIND_LABEL: Record<string, string> = {
   accessory: "Handcrafted accessory",
 };
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+/**
+ * Canonical site URL.
+ *
+ * `new URL(SITE_URL)` is used by the root layout's metadataBase, so a value
+ * pasted without a protocol ("polo-art.vercel.app") or wrapped in quotes used to
+ * throw during render — a build- and request-breaking mistake for a single typo.
+ * The value is normalised instead, and falls back to the platform's own domain.
+ */
+function resolveSiteUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "").trim().replace(/^["']|["']$/g, "");
+  const platformHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  let candidate = raw || (platformHost ? `https://${platformHost}` : "http://localhost:3000");
+  if (!/^https?:\/\//i.test(candidate)) candidate = `https://${candidate.replace(/^\/+/, "")}`;
+  candidate = candidate.replace(/\/+$/, "");
+  try {
+    new URL(candidate);
+    return candidate;
+  } catch {
+    return "http://localhost:3000";
+  }
+}
+
+export const SITE_URL = resolveSiteUrl();
 
 export function parseIntSafe(v: unknown, d = 0) {
   const n = parseInt(String(v ?? ""), 10);
