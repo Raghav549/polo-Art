@@ -116,7 +116,12 @@ export async function seedIfEmpty() {
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@poloart.local").toLowerCase();
   const [hasAdmin] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.role, "owner"));
   if (!hasAdmin.n) {
-    await db.insert(users).values({ email: adminEmail, name: "Polo Art Owner", passwordHash: hashPassword(process.env.ADMIN_PASSWORD || "PoloArt@2026"), role: "owner", emailVerified: true }).onConflictDoNothing();
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (process.env.NODE_ENV === "production" && !adminPassword) {
+      console.error("[polo-art] ADMIN_PASSWORD is required to create the initial production owner account.");
+    } else {
+      await db.insert(users).values({ email: adminEmail, name: "Polo Art Owner", passwordHash: hashPassword(adminPassword || "PoloArt@2026"), role: "owner", emailVerified: true }).onConflictDoNothing();
+    }
   }
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(products);
   if (n > 0) return false;

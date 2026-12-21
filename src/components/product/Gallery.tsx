@@ -6,7 +6,6 @@ import { Artwork } from "../Artwork";
 type P = { title: string; motif: string; palette: string; seed: number; orientation: string; imageUrl: string | null; extra: string[] };
 
 function Art({ p, className = "" }: { p: P; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
   return p.imageUrl ? <img src={p.imageUrl} alt={p.title} className={`block w-full ${className}`} /> : <Artwork wobble motif={p.motif} palette={p.palette} seed={p.seed} orientation={p.orientation} title={`${p.title} — Madhubani-style artwork`} className={className} />;
 }
 
@@ -25,7 +24,7 @@ export function Gallery({ p }: { p: P }) {
   }, [full]);
 
   const stage = (large = false) => {
-    if (view >= 4) { /* eslint-disable-next-line @next/next/no-img-element */ return <img src={p.extra[view - 4]} alt={`${p.title} photo ${view - 3}`} className="block w-full" />; }
+    if (view >= 4) {  return <img src={p.extra[view - 4]} alt={`${p.title} photo ${view - 3}`} className="block w-full" />; }
     if (view === 1) return <div className="overflow-hidden"><div style={{ transform: "scale(2.4)", transformOrigin: "35% 40%" }}><Art p={p} /></div></div>;
     if (view === 2) return <div className="bg-[#3b2417] p-[4%] shadow-xl"><div className="bg-[#f3ead8] p-[7%]"><Art p={p} /></div></div>;
     if (view === 3) return (
